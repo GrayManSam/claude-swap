@@ -51,6 +51,8 @@ class TestConfigList:
             "autoswitch.unhealthyTicks",
             "autoswitch.model",
             "claude.disableAccountDialog",
+            "autoswitch.balanceMargin",
+            "autoswitch.balanceWeights",
             "ui.theme",
             "ui.orgTag",
             "run.shareHistory",
@@ -87,7 +89,7 @@ class TestConfigList:
         assert payload["schemaVersion"] == 1
         assert payload["path"].endswith("settings.json")
         by_key = {entry["key"]: entry for entry in payload["settings"]}
-        assert len(by_key) == 17
+        assert len(by_key) == 19
         assert by_key["claude.disableAccountDialog"]["value"] is False
         assert by_key["claude.disableAccountDialog"]["isSet"] is False
         assert by_key["autoswitch.threshold"]["value"] == 90.0
