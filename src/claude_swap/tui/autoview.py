@@ -15,6 +15,7 @@ snapshot poller runs store-only: the engine is the only fetcher.
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -31,7 +32,8 @@ from claude_swap.autoswitch import (
     AutoSwitchEvent,
     pct_label,
 )
-from claude_swap.lines import binding_window
+from claude_swap.lines import BindingWindow, binding_window
+from claude_swap.poll_policy import parse_reset_ts
 from claude_swap.models import AccountSnapshot, AccountsSnapshot
 from claude_swap.settings import SETTING_SPECS, load_settings, parse_model_names
 from claude_swap.tui import data
@@ -63,6 +65,26 @@ def event_text(event: AutoSwitchEvent, *, palette: Palette = Palette.DARK) -> Te
     text.append(f"{data.clock_stamp()}  ", style=palette.muted)
     text.append(event.human(), style=style)
     return text
+
+
+def over_line_note(binding: BindingWindow, now: float) -> str:
+    """``"over 5h line, resets 3h 12m (13:49)"``: the line an account is over
+    and when that window resets, so a reader sees when it frees up.
+
+    Without a readable reset time the note is just ``"over 5h line"``; a
+    reset already passed reads ``"resetting"`` until the next poll.
+    """
+    note = f"over {binding.label} line"
+    reset_ts = parse_reset_ts(binding.resets_at)
+    if reset_ts is None:
+        return note
+    if reset_ts <= now:
+        return f"{note}, resetting"
+    reset_utc = datetime.fromtimestamp(reset_ts, timezone.utc)
+    now_utc = datetime.fromtimestamp(now, timezone.utc)
+    countdown = oauth.format_countdown(reset_ts - now)
+    clock = oauth.reset_clock_string(reset_utc, now_utc)
+    return f"{note}, resets {countdown} ({clock})"
 
 
 class AutoScreen(Screen):
@@ -464,7 +486,8 @@ class AutoScreen(Screen):
             )
             if binding is not None and binding.over:
                 row.append(
-                    f"  over {binding.label} line", style=palette.severity(binding.pct)
+                    f"  {over_line_note(binding, now)}",
+                    style=palette.severity(binding.pct),
                 )
             if ignored_windows:
                 row.append(

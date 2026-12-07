@@ -2095,3 +2095,42 @@ class TestWeeklyTick:
         assert with_weekly["Fable"] == with_weekly["7d"]
         without = ticks(threshold=85.0)
         assert without["5h"] == without["7d"] == without["Fable"] == with_weekly["5h"]
+
+
+class TestOverLineNote:
+    """The balance panel says when an over-line window resets."""
+
+    def _binding(self, resets_at):
+        from claude_swap.lines import BindingWindow
+
+        return BindingWindow("5h", 91.0, 70.0, resets_at, -21.0)
+
+    def test_countdown_and_clock(self):
+        from datetime import datetime, timezone
+
+        from claude_swap.tui.autoview import over_line_note
+
+        now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc).timestamp()
+        resets = "2026-12-02T13:12:30+00:00"
+        note = over_line_note(self._binding(resets), now)
+        from claude_swap.oauth import reset_clock_string
+
+        clock = reset_clock_string(
+            datetime.fromisoformat(resets), datetime.fromtimestamp(now, timezone.utc)
+        )
+        assert note == f"over 5h line, resets 3h 12m ({clock})"
+
+    def test_no_reset_time_keeps_plain_note(self):
+        from claude_swap.tui.autoview import over_line_note
+
+        assert over_line_note(self._binding(None), 0.0) == "over 5h line"
+        assert over_line_note(self._binding("not a date"), 0.0) == "over 5h line"
+
+    def test_reset_in_the_past_reads_resetting(self):
+        from datetime import datetime, timezone
+
+        from claude_swap.tui.autoview import over_line_note
+
+        now = datetime(2026, 12, 2, 14, 0, tzinfo=timezone.utc).timestamp()
+        note = over_line_note(self._binding("2026-12-02T13:00:00+00:00"), now)
+        assert note == "over 5h line, resetting"
