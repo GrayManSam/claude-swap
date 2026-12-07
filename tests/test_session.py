@@ -6407,9 +6407,16 @@ class TestExternalLeases:
         seeded_switcher._write_account_credentials(ACCOUNT_NUM, ACCOUNT_EMAIL, ROTATED_CREDS)
         assert not (session_dir / ".credentials.json").exists()
 
+        # A credential neither the backup (ROTATED_CREDS, written above) nor
+        # the profile (CREDS) holds: since 1.5 a write the profile already
+        # holds supersedes nothing and leaves the profile alone, lease or not.
+        later = json.dumps({"claudeAiOauth": {
+            "accessToken": "later-access", "refreshToken": "later-refresh",
+            "expiresAt": 99999999999999,
+        }})
         session_dir = self._profile(seeded_switcher)
         make_leased(session_dir)
-        seeded_switcher._write_account_credentials(ACCOUNT_NUM, ACCOUNT_EMAIL, CREDS)
+        seeded_switcher._write_account_credentials(ACCOUNT_NUM, ACCOUNT_EMAIL, later)
 
         assert (session_dir / ".credentials.json").read_text() == CREDS
         assert session_mod.is_session_stale(session_dir)
