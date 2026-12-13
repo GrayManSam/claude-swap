@@ -22,6 +22,8 @@
 
 Easily switch between multiple Claude accounts without logging out, or let it switch for you before you hit a rate limit. Track usage for every account in a live dashboard, and run accounts in parallel. Works with both the Claude Code CLI and the VS Code extension.
 
+> **This is the [GrayManSam fork](https://github.com/GrayManSam/claude-swap) of claude-swap 1.6.0.** It adds the [`balance` strategy](docs/auto-switch.md#balance), [model control](docs/auto-switch.md#model-control) and [external leases](#external-leases-programs-that-run-sessions-on-an-account). Install it with `pipx install git+https://github.com/GrayManSam/claude-swap.git@full-set`.
+
 ## Installation
 
 ```bash
@@ -114,6 +116,8 @@ cswap auto --dry-run                 # log what it would do, never switch
 
 The weekly ones exist because weekly quota left unused at its reset is lost.
 
+<img src="assets/auto-balance.svg" width="760" alt="The auto-switch screen with the balance strategy: each account's score from plan-weighted quota per hour, which accounts are over their 5h or 7d line, and the warm-cache check that decides whether a move is cheap now">
+
 **Per-account controls**
 
 - `cswap disable <num|email>` holds an account out of rotation: auto-switch, bare `cswap switch`, and the `best` / `next-available` strategies skip it until `cswap enable` puts it back. It keeps its login and is still a valid explicit `cswap switch <num|email>` target.
@@ -179,7 +183,7 @@ The exact rules (what is shared and how, Windows, tokens, what waits for a runni
 A program that runs Claude Code on an account's login from a config dir of its own (a sandboxed agent runner, for example, that copies the session profile's credential and syncs refreshes back) is invisible to cswap: it would treat the account as idle, auto-switch onto it, delete the profile's credential on a backup write, or refresh its token family during a usage poll. Any of those signs the program's sessions out. Such a program declares the account with a **lease record**, and cswap then treats the account exactly like one with a live `cswap run`:
 
 - auto-switch never picks it;
-- a backup write marks the profile stale instead of deleting its credential;
+- a backup write never deletes the profile's credential;
 - usage is read without refreshing or adopting its token;
 - `cswap switch` onto it, `remove`, `move` and `swap` are refused, and the refusal names the holder.
 
