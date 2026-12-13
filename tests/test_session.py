@@ -6402,17 +6402,22 @@ class TestExternalLeases:
 
     def test_a_backup_write_keeps_a_leased_profiles_credential(self, seeded_switcher):
         """Without a lease the profile's credential is deleted (the control);
-        with one it is only marked stale, as for a live `cswap run`."""
+        with one it is kept, as for a live `cswap run`."""
         session_dir = self._profile(seeded_switcher)
         seeded_switcher._write_account_credentials(ACCOUNT_NUM, ACCOUNT_EMAIL, ROTATED_CREDS)
         assert not (session_dir / ".credentials.json").exists()
 
+        # With a lease the profile's credential survives any backup write: its
+        # own login (not stale, as for a live `cswap run` since 1.6) and a
+        # different one (kept; never deleted under a running program).
         session_dir = self._profile(seeded_switcher)
         make_leased(session_dir)
         seeded_switcher._write_account_credentials(ACCOUNT_NUM, ACCOUNT_EMAIL, CREDS)
-
         assert (session_dir / ".credentials.json").read_text() == CREDS
-        assert session_mod.is_session_stale(session_dir)
+        assert not session_mod.is_session_stale(session_dir)
+
+        seeded_switcher._write_account_credentials(ACCOUNT_NUM, ACCOUNT_EMAIL, ROTATED_CREDS)
+        assert (session_dir / ".credentials.json").exists()
 
     def test_switching_onto_a_leased_account_is_refused(self, seeded_switcher, monkeypatch):
         session_dir = self._profile(seeded_switcher)
